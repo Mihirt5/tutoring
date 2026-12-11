@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BillingButton } from "@/components/billing/Upgrade";
-import { currentUser, userTier } from "@/lib/billing/server";
+import { billingEnvironment, currentUser, userTier } from "@/lib/billing/server";
 import type { Tier } from "@/lib/billing/plans";
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; plan?: string }> }) {
@@ -14,6 +14,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   } catch { unavailable = true; }
   return <main className="page" style={{ maxWidth: "60rem", margin: "auto", padding: "3rem 1.5rem" }}>
     <Link href="/learn">Back to learning</Link><h1>Choose your plan</h1>
+    {billingEnvironment() === "sandbox" && <p role="status"><strong>Test checkout:</strong> this preview uses Stripe sandbox payments. No real charges are made.</p>}
     <p>Current plan: <strong>{unavailable ? "temporarily unavailable" : tier === "free" ? "Starter" : tier === "plus" ? "Plus" : "Pro"}</strong></p>
     {params.checkout === "success" && <p role="status">Thank you. Your access updates after Stripe confirms your subscription. Refresh this page if payment is still processing.</p>}
     {unavailable && <p role="alert">We couldn’t verify billing right now. Please try again later.</p>}

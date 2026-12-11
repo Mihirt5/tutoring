@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ account: vi.fn(), subscriptions: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("stripe", () => ({ default: class { subscriptions = { list: mock.subscriptions }; } }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mock.account }) }) }) }) }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: mock.account }) }) }) }) }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-import { userTier } from "./server";
+import { billingEnvironment, userTier } from "./server";
 
 describe("authoritative subscription access", () => {
   beforeEach(() => {
@@ -14,6 +14,12 @@ describe("authoritative subscription access", () => {
     vi.stubEnv("STRIPE_PLUS_PRICE_ID", "price_plus"); vi.stubEnv("STRIPE_PRO_PRICE_ID", "price_pro");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co"); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "unit-test-placeholder");
     mock.account.mockResolvedValue({ data: { customer_id: "cus_test", blocked: false }, error: null });
+  });
+  it("keeps sandbox ownership and quotas separate from live billing", () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", ["sk", "test", "placeholder"].join("_"));
+    expect(billingEnvironment()).toBe("sandbox");
+    vi.stubEnv("STRIPE_SECRET_KEY", ["rk", "live", "placeholder"].join("_"));
+    expect(billingEnvironment()).toBe("live");
   });
   it.each(["past_due", "unpaid", "incomplete", "canceled", "paused"])("does not grant access to a %s subscription", async status => {
     mock.subscriptions.mockResolvedValue({ data: [{ status, items: { data: [{ price: { id: "price_pro" } }] } }] });

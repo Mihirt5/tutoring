@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { adminClient, stripeClient } from "@/lib/billing/server";
+import { adminClient, billingEnvironment, stripeClient } from "@/lib/billing/server";
 
 const supported = new Set([
   "checkout.session.completed", "checkout.session.async_payment_succeeded",
@@ -18,6 +18,7 @@ export async function POST(req: Request) {
   } catch {
     return new Response("Invalid signature", { status: 400 });
   }
+  if (event.livemode !== (billingEnvironment() === "live")) return new Response("Wrong billing environment", { status: 400 });
   if (!supported.has(event.type)) return Response.json({ received: true });
   try {
     const object = event.data.object;
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     }
     // A durable audit trail handles replay safely. Entitlements always read live
     // subscriptions, so delayed cancellation/payment events cannot restore access.
-    const { error } = await adminClient().from("billing_events").insert({ event_id: event.id, event_type: event.type, customer_id: customer });
+    const { error } = await adminClient().from("billing_events").insert({ event_id: event.id, environment: billingEnvironment(), event_type: event.type, customer_id: customer });
     if (error && error.code !== "23505") throw error;
     if (!error && (event.type.startsWith("charge.") || event.type.startsWith("radar."))) {
       console.warn("Billing risk event requires review", { eventId: event.id, type: event.type });

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ verify: vi.fn(), insert: vi.fn() }));
 vi.mock("@/lib/billing/server", () => ({
+  billingEnvironment: () => "live",
   stripeClient: () => ({ webhooks: { constructEvent: mock.verify } }),
   adminClient: () => ({ from: () => ({ insert: mock.insert }) }),
 }));
@@ -9,14 +10,14 @@ const request = () => new Request("https://lucidmath.org/api/billing/webhook", {
 describe("webhook verification and retries", () => {
   beforeEach(() => {
     vi.resetAllMocks(); vi.stubEnv("STRIPE_SECRET_KEY", "unit-test-placeholder"); vi.stubEnv("STRIPE_WEBHOOK_SECRET", "unit-test-signing-placeholder");
-    mock.verify.mockReturnValue({ id: "evt_test", type: "checkout.session.async_payment_succeeded", data: { object: { customer: "cus_test" } } });
+    mock.verify.mockReturnValue({ id: "evt_test", livemode: true, type: "checkout.session.async_payment_succeeded", data: { object: { customer: "cus_test" } } });
     mock.insert.mockResolvedValue({ error: null });
   });
   afterEach(() => vi.unstubAllEnvs());
   it("verifies the original body and signature before recording an event", async () => {
     expect((await POST(request())).status).toBe(200);
     expect(mock.verify).toHaveBeenCalledWith("unaltered payload", "signature", "unit-test-signing-placeholder");
-    expect(mock.insert).toHaveBeenCalledWith({ event_id: "evt_test", event_type: "checkout.session.async_payment_succeeded", customer_id: "cus_test" });
+    expect(mock.insert).toHaveBeenCalledWith({ event_id: "evt_test", environment: "live", event_type: "checkout.session.async_payment_succeeded", customer_id: "cus_test" });
   });
   it("rejects invalid signatures before database access", async () => {
     mock.verify.mockImplementation(() => { throw new Error("bad signature"); });

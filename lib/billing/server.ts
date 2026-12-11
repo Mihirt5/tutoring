@@ -4,6 +4,10 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { highestTier, tierForPrice, type Tier } from "./plans";
 
+export function billingEnvironment(): "sandbox" | "live" {
+  return /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "") ? "sandbox" : "live";
+}
+
 export function stripeClient() {
   if (!process.env.STRIPE_SECRET_KEY) throw new Error("Billing is not configured");
   return new Stripe(process.env.STRIPE_SECRET_KEY, { maxNetworkRetries: 2 });
@@ -25,7 +29,7 @@ export async function currentUser() {
 }
 
 export async function billingAccount(userId: string) {
-  const { data, error } = await adminClient().from("billing_accounts").select("customer_id, blocked").eq("user_id", userId).maybeSingle();
+  const { data, error } = await adminClient().from("billing_accounts").select("customer_id, blocked").eq("user_id", userId).eq("environment", billingEnvironment()).maybeSingle();
   if (error) throw new Error("Billing database is unavailable");
   return data as { customer_id: string; blocked: boolean } | null;
 }
@@ -42,7 +46,7 @@ export async function userTier(userId: string): Promise<Tier> {
 }
 
 export async function consumeUsage(userId: string, feature: string, period: string, limit: number) {
-  const { data, error } = await adminClient().rpc("claim_feature_usage", { p_user: userId, p_feature: feature, p_period: period, p_limit: limit });
+  const { data, error } = await adminClient().rpc("claim_feature_usage", { p_user: userId, p_environment: billingEnvironment(), p_feature: feature, p_period: period, p_limit: limit });
   if (error) throw new Error("Usage tracking is unavailable");
   return data === true;
 }

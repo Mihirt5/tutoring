@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ user: vi.fn(), account: vi.fn(), subscriptions: vi.fn(), checkout: vi.fn() }));
 vi.mock("@/lib/billing/server", () => ({
-  currentUser: mock.user, billingAccount: mock.account, adminClient: vi.fn(),
+  billingEnvironment: () => "live", currentUser: mock.user, billingAccount: mock.account, adminClient: vi.fn(),
   stripeClient: () => ({ subscriptions: { list: mock.subscriptions }, checkout: { sessions: { create: mock.checkout } } }),
   privateJson: (data: unknown, status = 200) => Response.json(data, { status }),
   sameOrigin: (req: Request) => req.headers.get("origin") === new URL(req.url).origin,

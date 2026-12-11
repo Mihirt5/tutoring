@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { adminClient, billingAccount, currentUser, privateJson, sameOrigin, stripeClient } from "@/lib/billing/server";
+import { adminClient, billingAccount, billingEnvironment, currentUser, privateJson, sameOrigin, stripeClient } from "@/lib/billing/server";
 
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return privateJson({ error: "Invalid request origin" }, 403);
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     let account = await billingAccount(user.id);
     if (!account) {
       const customer = await stripe.customers.create({ email: user.email }, { idempotencyKey: `lucid-customer-${user.id}` });
-      const { error } = await adminClient().from("billing_accounts").upsert({ user_id: user.id, customer_id: customer.id }, { onConflict: "user_id", ignoreDuplicates: true });
+      const { error } = await adminClient().from("billing_accounts").upsert({ user_id: user.id, customer_id: customer.id, environment: billingEnvironment() }, { onConflict: "user_id,environment", ignoreDuplicates: true });
       if (error) throw error;
       account = await billingAccount(user.id);
     }
