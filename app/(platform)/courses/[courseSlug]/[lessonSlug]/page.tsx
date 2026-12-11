@@ -10,6 +10,8 @@ import {
 import { loadCourseLesson } from "@/content/courses/load";
 import { CourseLessonPlayer } from "@/components/courses/CourseLessonPlayer";
 import { LevelLabels } from "@/components/courses/shared";
+import { Upgrade } from "@/components/billing/Upgrade";
+import { currentUser, userTier } from "@/lib/billing/server";
 
 type Props = { params: Promise<{ courseSlug: string; lessonSlug: string }> };
 
@@ -27,6 +29,11 @@ export default async function CourseLessonPage({ params }: Props) {
   const course = getCourse(courseSlug);
   const meta = getCourseLessonMeta(courseSlug, lessonSlug);
   if (!course || !meta) notFound();
+  if (meta.earlyAccess) {
+    let allowed = false;
+    try { const user = await currentUser(); allowed = !!user && await userTier(user.id) === "pro"; } catch { /* fail closed */ }
+    if (!allowed) return <div className="page"><h1>{meta.title}</h1><Upgrade feature="Early access to this preview lesson" pro /></div>;
+  }
   const ordered = courseLessons(course);
   const index = ordered.findIndex((lesson) => lesson.id === meta.id);
   if (meta.status === "planned") {

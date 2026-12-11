@@ -2,6 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { authErrorMessage } from "@/lib/supabase/errors";
+import { safeNext } from "@/lib/billing/plans";
 
 export type AuthFormState = { error: string } | null;
 
@@ -14,8 +16,12 @@ export async function login(_prevState: AuthFormState, formData: FormData): Prom
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: error.message };
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return { error: authErrorMessage(error) };
+  } catch {
+    return { error: "Login service is temporarily unavailable. Please try again later." };
+  }
 
-  redirect("/learn");
+  redirect(safeNext(formData.get("next")));
 }

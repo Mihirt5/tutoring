@@ -1,5 +1,7 @@
 "use server";
 
+import { authErrorMessage } from "@/lib/supabase/errors";
+import { safeNext } from "@/lib/billing/plans";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -20,12 +22,14 @@ export async function signup(_prevState: AuthFormState, formData: FormData): Pro
 
   const origin = (await headers()).get("origin");
 
-  const { error } = await supabase.auth.signUp({
+  const next = safeNext(formData.get("next"));
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${origin}/auth/confirm` },
+    options: { emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(next)}` },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: authErrorMessage(error) };
+  if (data.session) redirect(next);
 
-  redirect(`/signup/check-email?email=${encodeURIComponent(email)}`);
+  redirect(`/signup/check-email?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`);
 }

@@ -4,10 +4,10 @@
 // answer sheet with flagging, per-problem time capture, official
 // scoring, and post-exam analytics with review recommendations.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Problem, Track } from "@/lib/types";
-import { generateContest, scoreContest } from "@/lib/contest";
+import { scoreContest } from "@/lib/contest";
 import { recordAttempt, recordContestRun, useProgress } from "@/lib/store";
 import { MathText } from "./MathText";
 import { BarRow, CHART } from "./charts";
@@ -18,8 +18,22 @@ type Phase = "brief" | "running" | "done";
 
 export function ContestRunner({ track }: { track: Track }) {
   const [phase, setPhase] = useState<Phase>("brief");
-  const [seed] = useState(() => Math.floor(Math.random() * 100000));
-  const problems = useMemo<Problem[]>(() => generateContest(track, seed), [track, seed]);
+  const [problems, setProblems] = useState<Problem[]>([]);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
+  async function startContest() {
+    if (starting) return;
+    setStarting(true); setStartError("");
+    try {
+      const res = await fetch("/api/contests/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId: track.id }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setProblems(data.problems); setAnswers(data.problems.map(() => null));
+      perProblem.current = data.problems.map(() => 0);
+      setPhase("running");
+    } catch (err) { setStartError(err instanceof Error ? err.message : "Unable to start contest."); }
+    finally { setStarting(false); }
+  }
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState<(number | null)[]>(() => problems.map(() => null));
   const [numeric, setNumeric] = useState("");
@@ -118,9 +132,11 @@ export function ContestRunner({ track }: { track: Track }) {
           <li>The timer is authentic. Flag problems and return; blanks are a strategic choice.</li>
           {track.proofBased && <li className="cr-proofnote">This is the answer-only readiness gauntlet — full proofs are graded in mentor tiers.</li>}
         </ul>
-        <button className="btn btn-solid btn-large" onClick={() => setPhase("running")}>
-          Begin — the clock starts immediately
+        <button className="btn btn-solid btn-large" onClick={startContest} disabled={starting}>
+          {starting ? "Starting…" : "Begin — the clock starts immediately"}
         </button>
+        <p>Starter includes one contest per calendar month. Plus and Pro include one per calendar week (UTC). Starting a contest uses that period’s attempt.</p>
+        {startError && <p role="alert">{startError} <Link href="/billing">View plans</Link> · <Link href="/login">Log in</Link></p>}
       </div>
     );
   }
