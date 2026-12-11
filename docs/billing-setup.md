@@ -56,4 +56,23 @@ The user selected Stripe sandbox account `acct_1SOAbL3wvJJcRNxD` (New business s
 
 These two price IDs are configured only for the Vercel preview branch `fix/login-and-stripe-paywall`. The private sandbox key has not been saved: automatic approval review requires explicit user permission for that credential transfer. No live Stripe variables were set.
 
-The schema and quota assertions ran successfully in PostgreSQL inside a rolled-back transaction: the first quota claim succeeds, a second claim at the limit is denied, sandbox claims do not consume live quota, anon/authenticated cannot execute the quota function, and all billing tables have RLS. The subsequent migration submission did not apply successfully; a read-only REST check still returned PGRST205 for billing_accounts. Apply the migration once through a working database connection, then verify its recorded name and table permissions before testing checkout. No test usage rows or test user accounts were retained from the transaction check.
+The schema and quota assertions ran successfully in PostgreSQL inside a rolled-back transaction: the first quota claim succeeds, a second claim at the limit is denied, sandbox claims do not consume live quota, anon/authenticated cannot execute the quota function, and all billing tables have RLS. The migration was subsequently applied successfully by Vercel deployment dpl_3Fxkd1fzuvEN1Jr6hZcwGuYTdvYw using scripts/billing/migrate-billing.mjs. Build logs confirmed permission verification; a read-only REST check returned HTTP 200 for billing_accounts. The transactional migration command is idempotent and checks history and permissions before completing. No test usage rows or test user accounts were retained from the transaction check.
+
+## Deploying billing
+
+Billing is part of this Next.js application, not a separate server to deploy. A Vercel deployment includes the checkout, portal, webhook, and paid-access routes together.
+
+Current preview: https://tutoring-ltznsvjrl-mihirthaha-6469s-projects.vercel.app/billing (Vercel Authentication protected). The build and database migration succeeded. Automated HTTP verification was blocked because Vercel's fetch helper would create a temporary share link; that access grant needs explicit user approval. The connected browser also became unavailable, so the private Stripe credential could not be recovered again from its dashboard. Saving the key remains pending.
+
+The sandbox Customer Portal is configured as bpc_1UlQ4G3wvJJcRNxDQMHGi6HU: payment-method updates, invoice history, end-of-period cancellations, Plus/Pro upgrades, and end-of-period downgrades. It is the sandbox default. Its test upgrade policy invoices prorations immediately; confirm the desired business policy before copying it to live mode.
+
+For the sandbox preview, approve storing the sandbox Stripe key in the branch-scoped hidden STRIPE_SECRET_KEY variable, configure a reachable signed webhook endpoint and its STRIPE_WEBHOOK_SECRET, and redeploy the branch. Preview protection must allow only the explicitly approved test/webhook access. Do not disable Vercel Authentication globally just to test billing.
+
+For actual payments on lucidmath.org:
+
+1. Connect the correct live Stripe account and use its live $5 and $10 monthly prices. Sandbox IDs and keys do not process real payments.
+2. In Vercel project tutoring, configure Production variables STRIPE_SECRET_KEY (a restricted server key), STRIPE_PLUS_PRICE_ID, STRIPE_PRO_PRICE_ID, and STRIPE_WEBHOOK_SECRET. Keep the existing Supabase public and service-role settings. Do not expose server keys under NEXT_PUBLIC_ names.
+3. Register https://www.lucidmath.org/api/billing/webhook in the live Stripe account for the event types in app/api/billing/webhook/route.ts. Copy that endpoint's signing secret into the Production variable. Configure the live Customer Portal and review tax settings/registrations.
+4. Import any verified existing live subscriber ownership with environment=live into billing_accounts. The sandbox had no subscribers and its rows stay isolated.
+5. Once sandbox checkout, access denial/grant, cancellation, and signed webhook delivery have been verified, merge the billing branch into main. The connected Vercel project deploys the app normally. Redeploy after environment-variable changes. The database migration has already been applied to the current Supabase project; the dedicated migration script safely verifies repeat runs when needed.
+6. Verify checkout on the custom domain, a successful Stripe webhook delivery, and the expected access for Starter, Plus, and Pro. A successful build alone does not verify payment processing.
