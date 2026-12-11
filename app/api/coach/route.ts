@@ -1,6 +1,8 @@
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
-import { problemById } from "@/content/problems";
+import { problemById } from "@/content/problems/server";
 import { topicName } from "@/content/topics";
+import { currentUser, userTier, consumeUsage, privateJson, sameOrigin } from "@/lib/billing/server";
+import { FREE_COACH_MESSAGES_PER_DAY } from "@/lib/billing/plans";
 
 export const maxDuration = 60;
 
@@ -21,21 +23,42 @@ export function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!sameOrigin(req)) return privateJson({ error: "Invalid request origin" }, 403);
   if (!process.env.AI_GATEWAY_API_KEY) {
     return Response.json({ error: "coach-disabled" }, { status: 503 });
   }
+
+  let tier;
+  let user;
+  try {
+    user = await currentUser();
+    if (!user) return privateJson({ error: "Sign in to use the live coach" }, 401);
+    tier = await userTier(user.id);
+  } catch { return privateJson({ error: "Unable to verify coach access. Please try again later." }, 503); }
 
   const {
     messages,
     problemId,
     topicRating,
     hintsShown,
+    proofReview,
   }: {
     messages: UIMessage[];
     problemId?: string;
     topicRating?: number;
     hintsShown?: number;
+    proofReview?: boolean;
   } = await req.json();
+
+  if (!Array.isArray(messages) || messages.length > 50 || JSON.stringify(messages).length > 50000) {
+    return privateJson({ error: "Please start a shorter conversation" }, 400);
+  }
+  if (proofReview && tier !== "pro") return privateJson({ error: "Deeper proof review requires Pro" }, 403);
+  try {
+    if (tier === "free" && !await consumeUsage(user.id, "coach", new Date().toISOString().slice(0, 10), FREE_COACH_MESSAGES_PER_DAY)) {
+      return privateJson({ error: "You have used today's 10 live coach messages. Upgrade to Plus for unlimited access." }, 429);
+    }
+  } catch { return privateJson({ error: "Unable to check your coach allowance. Please try again later." }, 503); }
 
   const problem = problemId ? problemById.get(problemId) : undefined;
 
@@ -60,7 +83,8 @@ No specific problem is open. Help with concepts, strategy, or generate practice 
 
   const result = streamText({
     model: "anthropic/claude-sonnet-5",
-    system: POLICY + context,
+    system: POLICY + context + (proofReview ? "\nReview the student's proof carefully for gaps, unjustified implications, missing cases, and counterexamples. Give precise feedback on their reasoning without writing the proof for them." : ""),
+    maxOutputTokens: tier === "pro" ? 2000 : 1000,
     messages: await convertToModelMessages(messages),
   });
 

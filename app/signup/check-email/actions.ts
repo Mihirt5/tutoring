@@ -1,5 +1,7 @@
 "use server";
 
+import { safeNext } from "@/lib/billing/plans";
+import { authErrorMessage } from "@/lib/supabase/errors";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,9 +22,9 @@ export async function resendConfirmation(
   const { error } = await supabase.auth.resend({
     type: "signup",
     email,
-    options: { emailRedirectTo: `${origin}/auth/confirm` },
+    options: { emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(safeNext(formData.get("next")))}` },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: authErrorMessage(error) };
 
   return { ok: true };
 }

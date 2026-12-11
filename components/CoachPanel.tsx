@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { Problem } from "@/lib/types";
+import Link from "next/link";
 import { MathText } from "./MathText";
 import { getProgress } from "@/lib/store";
 
@@ -26,6 +27,7 @@ export function CoachPanel({
   standalone?: boolean;
 }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [proofReview, setProofReview] = useState(false);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -45,13 +47,14 @@ export function CoachPanel({
           topicRating: problem
             ? Math.round(getProgress().mastery[problem.topicId]?.rating ?? 30)
             : undefined,
-          hintsUsed: hintsShown,
+          hintsShown,
+          proofReview,
         },
       }),
-    [problem?.id, problem, hintsShown],
+    [problem?.id, problem, hintsShown, proofReview],
   );
 
-  const { messages, sendMessage, status } = useChat({ transport });
+  const { messages, sendMessage, status, error } = useChat({ transport });
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -81,8 +84,7 @@ export function CoachPanel({
       {enabled === false && (
         <div className="coach-fallback">
           <p>
-            The live coach activates when an <code className="mono">AI_GATEWAY_API_KEY</code> is
-            configured. Until then, every problem carries a three-step authored hint
+            The live coach is temporarily unavailable. Every problem still includes a three-step hint
             ladder{problem ? " — use the Hint button in the workspace" : ""}.
           </p>
           {problem && hintsShown === 0 && !finished && (
@@ -91,6 +93,7 @@ export function CoachPanel({
         </div>
       )}
 
+      {error && <p role="alert" className="auth-error">{(() => { try { return JSON.parse(error.message).error ?? "The coach is temporarily unavailable."; } catch { return "The coach is temporarily unavailable. Check your login and plan, then try again."; } })()} <Link href="/billing">View plans</Link> · <Link href="/login">Log in</Link></p>}
       {enabled && (
         <>
           <div className="coach-scroll" ref={scrollRef}>
@@ -115,6 +118,7 @@ export function CoachPanel({
             ))}
             {busy && <div className="coach-msg assistant thinking mono">⋯</div>}
           </div>
+          {standalone && <label style={{ padding: "1rem" }}><input type="checkbox" checked={proofReview} onChange={e => setProofReview(e.target.checked)} /> Deeper proof review (Pro)</label>}
           <div className="coach-inputrow">
             <input
               className="coach-input"

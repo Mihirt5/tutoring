@@ -3,13 +3,14 @@
 import { useActionState } from "react";
 import { login } from "./actions";
 
-export function LoginForm() {
+export function LoginForm({ next = "/learn" }: { next?: string }) {
   const [state, formAction, pending] = useActionState(login, null);
   const notConnected = state?.error?.startsWith("Supabase isn't connected");
 
   return (
     <>
       <form className="auth-form" action={formAction}>
+        <input type="hidden" name="next" value={next} />
         <label className="auth-field">
           <span className="mono auth-label">Email</span>
           <input className="auth-input" type="email" name="email" autoComplete="email" required />

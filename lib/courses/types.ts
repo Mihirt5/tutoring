@@ -13,6 +13,8 @@ export interface CourseLessonMeta {
   extension: boolean;
   estMinutes: number;
   status: "planned" | "published";
+  // Authored preview lessons stay Pro-only until this flag is removed.
+  earlyAccess?: boolean;
   format: "instruction" | "workshop";
   exampleCount: number;
   guidedCount: number;

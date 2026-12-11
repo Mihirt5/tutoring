@@ -353,7 +353,7 @@ export default function Landing() {
                 <p className="price"><span className="price-num">Free</span></p>
                 <ul role="list">
                   <li>Full curriculum platform: lessons, bank, contests</li>
-                  <li>AI coach, Socratic hints on every problem</li>
+                  <li>AI coach: 10 live messages/day + authored hints</li>
                   <li>Monthly mock competition, scored</li>
                   <li>Progress tracking &amp; mastery roadmap</li>
                 </ul>
@@ -371,7 +371,7 @@ export default function Landing() {
                   <li>Written solutions to every problem</li>
                   <li>Full progress analytics</li>
                 </ul>
-                <Link className="btn btn-solid btn-block" href="/signup">Get Plus</Link>
+                <Link className="btn btn-solid btn-block" href="/billing?plan=plus">Get Plus</Link>
               </article>
 
               <article className="card glass price-card" data-reveal>
@@ -383,7 +383,7 @@ export default function Landing() {
                   <li>Competition-day strategy guides</li>
                   <li>Early access to new content</li>
                 </ul>
-                <Link className="btn btn-ghost btn-block" href="/signup">Get Pro</Link>
+                <Link className="btn btn-ghost btn-block" href="/billing?plan=pro">Get Pro</Link>
               </article>
             </div>
           </div>
