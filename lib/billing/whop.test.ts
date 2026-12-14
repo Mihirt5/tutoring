@@ -107,12 +107,13 @@ describe("Whop membership access", () => {
   });
 });
 
-function membershipEvent(account = "biz_lucid", signed = true, variant = "plan_plus") {
+function membershipEvent(account = "biz_lucid", signed = true, variant = "plan_plus", oldPayload = false) {
   const id = "msg_test";
   const timestamp = String(Math.floor(Date.now() / 1000));
   const body = JSON.stringify({
-    id, account_id: account, api_version: "v1", type: "membership.activated",
-    data: { id: "mem_test", variant_id: variant, user_id: "user_untrusted" },
+    ...(oldPayload ? { id: "evt_test", company_id: account } : { id, account_id: account, api_version: "v1" }),
+    type: "membership.activated",
+    data: { id: "mem_test", ...(oldPayload ? { plan: { id: variant } } : { variant_id: variant }), user_id: "user_untrusted" },
   });
   const signature = createHmac("sha256", signed ? "ws_fixture" : "ws_wrong")
     .update(`${id}.${timestamp}.${body}`).digest("base64");
@@ -124,7 +125,7 @@ function membershipEvent(account = "biz_lucid", signed = true, variant = "plan_p
 }
 
 describe("Whop membership webhook", () => {
-  it("links only the owner recorded for the checkout and keeps retries idempotent", async () => {
+  it.each([false, true])("links the checkout owner idempotently with legacy payload fields set to %s", async (oldPayload) => {
     const buyer = "e74c6085-05d1-40c7-98ce-14870987c333";
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({
@@ -135,7 +136,7 @@ describe("Whop membership webhook", () => {
       .mockResolvedValueOnce(new Response(null, { status: 201 }));
     vi.stubGlobal("fetch", fetcher);
 
-    expect((await whopWebhook(membershipEvent())).status).toBe(204);
+    expect((await whopWebhook(membershipEvent("biz_lucid", true, "plan_plus", oldPayload))).status).toBe(204);
     const [lookup] = fetcher.mock.calls[1];
     expect(new URL(String(lookup)).searchParams.get("checkout_reference")).toBe(`eq.${reference}`);
     const [write, options] = fetcher.mock.calls[2];

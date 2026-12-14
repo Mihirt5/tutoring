@@ -6,8 +6,17 @@ import { verifyWhopSignature } from "@/lib/billing/whop-signature";
 
 export const runtime = "nodejs";
 
-const envelope = z.object({ id: z.string(), account_id: z.string().nullable(), type: z.string(), api_version: z.literal("v1"), data: z.unknown() });
-const membershipEvent = z.object({ id: membershipId, variant_id: z.string() });
+const envelope = z.object({
+  account_id: z.string().nullish(),
+  company_id: z.string().nullish(),
+  type: z.string(),
+  data: z.unknown(),
+});
+const membershipEvent = z.object({
+  id: membershipId,
+  variant_id: z.string().nullish(),
+  plan: z.object({ id: z.string() }).nullish(),
+});
 const supported = new Set(["membership.activated", "membership.updated", "membership.deactivated"]);
 
 export async function POST(request: Request) {
@@ -21,15 +30,18 @@ export async function POST(request: Request) {
   let event: z.infer<typeof envelope>;
   try {
     event = envelope.parse(JSON.parse(body.toString("utf8")));
-    if (event.id !== request.headers.get("webhook-id")) throw new Error("Invalid event ID");
   } catch {
     return new Response("Invalid event", { status: 400 });
   }
-  if (event.account_id !== config.account || !supported.has(event.type)) return new Response(null, { status: 204 });
+  const account = event.account_id ?? event.company_id;
+  if ((account && account !== config.account) || !supported.has(event.type)) {
+    return new Response(null, { status: 204 });
+  }
 
   const data = membershipEvent.safeParse(event.data);
   if (!data.success) return new Response("Invalid membership", { status: 400 });
-  if (!Object.values(config.plans).includes(data.data.variant_id)) return new Response(null, { status: 204 });
+  const variant = data.data.variant_id ?? data.data.plan?.id;
+  if (variant !== config.plans.plus && variant !== config.plans.pro) return new Response(null, { status: 204 });
   try {
     await linkWhopMembership(config, data.data.id);
   } catch {
