@@ -1,23 +1,21 @@
 import "server-only";
 import Stripe from "stripe";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { highestTier, tierForPrice, type Tier } from "./plans";
+import { adminClient } from "./database";
+import { usesWhop, whopEnvironment } from "./whop-config";
+import { whopBillingStatus } from "./whop-service";
+
+export { adminClient } from "./database";
 
 export function billingEnvironment(): "sandbox" | "live" {
+  if (usesWhop()) return whopEnvironment();
   return /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "") ? "sandbox" : "live";
 }
 
 export function stripeClient() {
   if (!process.env.STRIPE_SECRET_KEY) throw new Error("Billing is not configured");
   return new Stripe(process.env.STRIPE_SECRET_KEY, { maxNetworkRetries: 2 });
-}
-
-export function adminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) throw new Error("Billing database is not configured");
-  return createSupabaseClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 export async function currentUser() {
@@ -34,9 +32,9 @@ export async function billingAccount(userId: string) {
   return data as { customer_id: string; blocked: boolean } | null;
 }
 
-// Read Stripe's current state instead of trusting a client flag, redirect, or
-// out-of-order webhook snapshot. Old tier names never grant paid access.
+// Only current membership state from the configured provider can grant access.
 export async function userTier(userId: string): Promise<Tier> {
+  if (usesWhop()) return (await whopBillingStatus(userId)).tier;
   const account = await billingAccount(userId);
   if (!account || account.blocked) return "free";
   const subscriptions = await stripeClient().subscriptions.list({ customer: account.customer_id, status: "all", limit: 100 });

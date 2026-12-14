@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 const mock = vi.hoisted(() => ({ verify: vi.fn(), insert: vi.fn() }));
 vi.mock("@/lib/billing/server", () => ({
   billingEnvironment: () => "live",

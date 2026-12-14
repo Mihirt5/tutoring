@@ -2,6 +2,8 @@ import Link from "next/link";
 import { BillingButton } from "@/components/billing/Upgrade";
 import { checkoutPrices, monthlyPriceCents } from "@/lib/billing/checkout-config";
 import { billingAccount, billingEnvironment, currentUser, userTier } from "@/lib/billing/server";
+import { usesWhop, whopConfig } from "@/lib/billing/whop-config";
+import { whopBillingStatus } from "@/lib/billing/whop-service";
 import type { Tier } from "@/lib/billing/plans";
 
 const paidPlans = [
@@ -19,7 +21,9 @@ const paidPlans = [
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; plan?: string }> }) {
   const params = await searchParams;
-  const canCheckout = Boolean(checkoutPrices());
+  const whop = usesWhop();
+  const provider = whop ? "Whop" : "Stripe";
+  const canCheckout = Boolean(whop ? whopConfig() : checkoutPrices());
   let tier: Tier = "free";
   let unavailable = false;
   let signedIn = false;
@@ -29,8 +33,12 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     const user = await currentUser();
     if (user) {
       signedIn = true;
-      hasBillingAccount = Boolean(await billingAccount(user.id));
-      if (hasBillingAccount) tier = await userTier(user.id);
+      if (whop) {
+        ({ hasBillingAccount, tier } = await whopBillingStatus(user.id));
+      } else {
+        hasBillingAccount = Boolean(await billingAccount(user.id));
+        if (hasBillingAccount) tier = await userTier(user.id);
+      }
     }
   } catch { unavailable = true; }
 
@@ -45,10 +53,10 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         <h1>Plans &amp; billing</h1>
         {signedIn && !unavailable && <p>Current plan <strong>{currentPlan}</strong></p>}
         {canCheckout && billingEnvironment() === "sandbox" && (
-          <p role="status">Stripe test mode. No real charges.</p>
+          <p role="status">{provider} test mode. No real charges.</p>
         )}
         {params.checkout === "success" && tier === "free" && (
-          <p role="status">Stripe is confirming your subscription. Refresh this page to check your plan.</p>
+          <p role="status">{provider} is confirming your subscription. Refresh this page to check your plan.</p>
         )}
         {(unavailable || !canCheckout) && (
           <p role="status">Checkout is temporarily unavailable.</p>
@@ -70,7 +78,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             <p>{plan.description}</p>
             {!unavailable && tier === plan.tier && <p>Current plan</p>}
             {!unavailable && tier !== "free" && tier !== plan.tier && (
-              <BillingButton portal>Change plan in Stripe</BillingButton>
+              <BillingButton portal>{whop ? "Manage in Whop" : "Change plan in Stripe"}</BillingButton>
             )}
             {!unavailable && canCheckout && tier === "free" && (
               signedIn ? <BillingButton tier={plan.tier}>Get {plan.name}</BillingButton> :

@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { adminClient, billingEnvironment, stripeClient } from "@/lib/billing/server";
+import { usesWhop } from "@/lib/billing/whop-config";
 
 const supported = new Set([
   "checkout.session.completed", "checkout.session.async_payment_succeeded",
@@ -10,7 +11,7 @@ const supported = new Set([
 ]);
 
 export async function POST(req: Request) {
-  if (!process.env.STRIPE_WEBHOOK_SECRET || !process.env.STRIPE_SECRET_KEY) return new Response("Billing unavailable", { status: 503 });
+  if (usesWhop() || !process.env.STRIPE_WEBHOOK_SECRET || !process.env.STRIPE_SECRET_KEY) return new Response("Billing unavailable", { status: 503 });
   const stripe = stripeClient();
   let event: Stripe.Event;
   try {
