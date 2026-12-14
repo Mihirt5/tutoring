@@ -23,7 +23,9 @@ export async function proxy(request: NextRequest) {
   });
 
   // Refreshes the auth cookie so Server Components see a valid session.
-  await supabase.auth.getUser();
+  // Public lessons stay available during an auth outage. Protected APIs verify
+  // identity independently and fail closed when auth cannot be reached.
+  try { await supabase.auth.getUser(); } catch { /* retain response cookies */ }
 
   return response;
 }

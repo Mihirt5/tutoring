@@ -1,12 +1,13 @@
 import Link from "next/link";
+import { safeNext } from "@/lib/billing/plans";
 import { ResendForm } from "./resend-form";
 
 export default async function CheckEmailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ email?: string }>;
+  searchParams: Promise<{ email?: string; next?: string }>;
 }) {
-  const { email } = await searchParams;
+  const { email, next } = await searchParams;
 
   return (
     <div className="auth-shell">
@@ -31,9 +32,9 @@ export default async function CheckEmailPage({
           expire after 24 hours.
         </p>
 
-        {email ? <ResendForm email={email} /> : null}
+        {email ? <ResendForm email={email} next={safeNext(next)} /> : null}
 
-        <Link className="auth-switch" href="/login">
+        <Link className="auth-switch" href={`/login?next=${encodeURIComponent(safeNext(next))}`}>
           Back to log in
         </Link>
       </div>

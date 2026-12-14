@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Problem } from "@/lib/types";
+import { Upgrade } from "./billing/Upgrade";
 import { MathText } from "./MathText";
 import { CoachPanel } from "./CoachPanel";
 import { recordAttempt, useProgress } from "@/lib/store";
@@ -15,6 +16,21 @@ import { lessonsForTopic } from "@/lib/engine/recommend";
 
 export function ProblemWorkspace({ problem }: { problem: Problem }) {
   const progress = useProgress();
+  const [solution, setSolution] = useState<Pick<Problem, "solution" | "altSolutions" | "commonMistakes"> | null>(null);
+  const [solutionError, setSolutionError] = useState("");
+  const [solutionLocked, setSolutionLocked] = useState(false);
+  const [solutionLoading, setSolutionLoading] = useState(false);
+  async function loadSolution() {
+    setSolutionLoading(true); setSolutionError(""); setSolutionLocked(false);
+    try {
+      const res = await fetch(`/api/problems/${encodeURIComponent(problem.id)}/solution`, { cache: "no-store" });
+      const data = await res.json();
+      if (res.status === 401 || res.status === 403) { setSolutionLocked(true); return; }
+      if (!res.ok) throw new Error(data.error);
+      setSolution(data);
+    } catch { setSolutionError("Unable to load the solution. Please try again later."); }
+    finally { setSolutionLoading(false); }
+  }
   const [choice, setChoice] = useState<number | null>(null);
   const [numeric, setNumeric] = useState("");
   const [hintsShown, setHintsShown] = useState(0);
@@ -26,6 +42,7 @@ export function ProblemWorkspace({ problem }: { problem: Problem }) {
   useEffect(() => {
     startRef.current = Date.now();
     setSeconds(0);
+    setSolution(null); setSolutionLocked(false); setSolutionError("");
     setChoice(null);
     setNumeric("");
     setHintsShown(0);
@@ -60,6 +77,7 @@ export function ProblemWorkspace({ problem }: { problem: Problem }) {
   const giveUp = () => {
     record(false);
     setState("revealed");
+    void loadSolution();
   };
 
   const related = (problem.related ?? [])
@@ -149,21 +167,24 @@ export function ProblemWorkspace({ problem }: { problem: Problem }) {
         )}
 
         {/* solution */}
-        {finished && (
+        {finished && !solution && !solutionLocked && <button className="btn btn-ghost" onClick={loadSolution} disabled={solutionLoading}>{solutionLoading ? "Loading…" : "Read written solution"}</button>}
+        {solutionLocked && <Upgrade feature="Written solutions" />}
+        {solutionError && <p role="alert">{solutionError}</p>}
+        {finished && solution && (
           <div className="pw-solution">
             <p className="mono lp-tag">Solution</p>
-            <p><MathText text={problem.solution} /></p>
-            {problem.altSolutions?.map((s, i) => (
+            <p><MathText text={solution.solution} /></p>
+            {solution.altSolutions?.map((s, i) => (
               <div key={i} className="pw-alt">
                 <p className="mono lp-tag">Alternate approach {i + 1}</p>
                 <p><MathText text={s} /></p>
               </div>
             ))}
-            {problem.commonMistakes && problem.commonMistakes.length > 0 && (
+            {solution.commonMistakes && solution.commonMistakes.length > 0 && (
               <div className="pw-mistakes">
                 <p className="mono lp-tag">Common mistakes</p>
                 <ul>
-                  {problem.commonMistakes.map((m, i) => <li key={i}><MathText text={m} /></li>)}
+                  {solution.commonMistakes.map((m, i) => <li key={i}><MathText text={m} /></li>)}
                 </ul>
               </div>
             )}
