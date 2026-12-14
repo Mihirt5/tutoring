@@ -19,6 +19,8 @@ const NAV = [
 ];
 
 const SECONDARY = [
+  { href: "/billing", label: "Plans & billing" },
+  { href: "/strategy", label: "Pro strategy guides" },
   { href: "/mentor", label: "Mentor view" },
   { href: "/parent", label: "Parent view" },
 ];

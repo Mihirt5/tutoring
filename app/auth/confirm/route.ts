@@ -1,3 +1,4 @@
+import { safeNext } from "@/lib/billing/plans";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -27,10 +28,4 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.redirect(new URL("/login?error=confirmation_failed", request.url));
-}
-
-// Only allow in-app relative paths so `next` can't be turned into an open redirect.
-function safeNext(value: string | null): string {
-  if (value && value.startsWith("/") && !value.startsWith("//")) return value;
-  return "/learn";
 }
