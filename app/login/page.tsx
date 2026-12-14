@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { safeNext } from "@/lib/billing/plans";
+import { currentUser } from "@/lib/billing/server";
 import { LoginForm } from "./login-form";
 
 const NOTICES: Record<string, string> = {
@@ -13,6 +15,8 @@ export default async function LoginPage({
   searchParams: Promise<{ error?: string; next?: string }>;
 }) {
   const { error, next } = await searchParams;
+  const returnPath = safeNext(next);
+  if (await currentUser().catch(() => null)) redirect(returnPath);
   const notice = error ? NOTICES[error] : undefined;
 
   return (
@@ -31,10 +35,10 @@ export default async function LoginPage({
 
         {notice && <p className="auth-error">{notice}</p>}
 
-        <LoginForm next={safeNext(next)} />
+        <LoginForm next={returnPath} />
 
         <p className="auth-switch">
-          No account yet? <Link href={`/signup?next=${encodeURIComponent(safeNext(next))}`}>Sign up</Link>
+          No account yet? <Link href={`/signup?next=${encodeURIComponent(returnPath)}`}>Sign up</Link>
         </p>
       </div>
     </div>

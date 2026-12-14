@@ -12,7 +12,7 @@ import { confidence } from "@/lib/engine/mastery";
 import { ActivityBars, BarRow, Ring, heatColor } from "@/components/charts";
 import { problemById } from "@/content/problems";
 
-export function Dashboard({ fullAnalytics }: { fullAnalytics: boolean }) {
+export function Dashboard({ fullAnalytics, signedIn }: { fullAnalytics: boolean; signedIn: boolean }) {
   const p = useProgress();
   const track = trackById.get(p.track) ?? TRACKS[2];
   const lp = levelProgress(p.xp);
@@ -50,6 +50,11 @@ export function Dashboard({ fullAnalytics }: { fullAnalytics: boolean }) {
           <h1>The state of your mathematics.</h1>
         </div>
         <div className="dash-head-actions">
+          {signedIn && (
+            <Link className="btn btn-small btn-ghost" href="/billing">
+              {fullAnalytics ? "Manage plan" : "Upgrade plan"}
+            </Link>
+          )}
           {empty && (
             <button className="btn btn-solid btn-small" onClick={seedDemoData}>
               Load demo student
