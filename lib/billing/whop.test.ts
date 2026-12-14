@@ -107,12 +107,12 @@ describe("Whop membership access", () => {
   });
 });
 
-function membershipEvent(account = "biz_lucid", signed = true) {
+function membershipEvent(account = "biz_lucid", signed = true, variant = "plan_plus") {
   const id = "msg_test";
   const timestamp = String(Math.floor(Date.now() / 1000));
   const body = JSON.stringify({
     id, account_id: account, api_version: "v1", type: "membership.activated",
-    data: { id: "mem_test", user_id: "user_untrusted" },
+    data: { id: "mem_test", variant_id: variant, user_id: "user_untrusted" },
   });
   const signature = createHmac("sha256", signed ? "ws_fixture" : "ws_wrong")
     .update(`${id}.${timestamp}.${body}`).digest("base64");
@@ -144,10 +144,11 @@ describe("Whop membership webhook", () => {
     expect(JSON.parse(options!.body as string)).toEqual({ environment: "sandbox", membership_id: "mem_test", user_id: buyer });
   });
 
-  it("ignores a different seller and rejects an invalid signature before reading memberships", async () => {
+  it("ignores another seller or product and rejects an invalid signature before reading memberships", async () => {
     const fetcher = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", fetcher);
     expect((await whopWebhook(membershipEvent("biz_other"))).status).toBe(204);
+    expect((await whopWebhook(membershipEvent("biz_lucid", true, "plan_other"))).status).toBe(204);
     expect((await whopWebhook(membershipEvent("biz_lucid", false))).status).toBe(400);
     expect(fetcher).not.toHaveBeenCalled();
   });

@@ -7,7 +7,7 @@ import { verifyWhopSignature } from "@/lib/billing/whop-signature";
 export const runtime = "nodejs";
 
 const envelope = z.object({ id: z.string(), account_id: z.string().nullable(), type: z.string(), api_version: z.literal("v1"), data: z.unknown() });
-const membershipEvent = z.object({ id: membershipId });
+const membershipEvent = z.object({ id: membershipId, variant_id: z.string() });
 const supported = new Set(["membership.activated", "membership.updated", "membership.deactivated"]);
 
 export async function POST(request: Request) {
@@ -29,6 +29,7 @@ export async function POST(request: Request) {
 
   const data = membershipEvent.safeParse(event.data);
   if (!data.success) return new Response("Invalid membership", { status: 400 });
+  if (!Object.values(config.plans).includes(data.data.variant_id)) return new Response(null, { status: 204 });
   try {
     await linkWhopMembership(config, data.data.id);
   } catch {
